@@ -1,0 +1,6 @@
+{
+ "algorithm": "Ed25519",
+ "key_id": "e38a3f0d54b8a93f",
+ "public_key": "sbe5HwhqBHH9Gx4yLXVYg92GWtTCk5ZBFHQ3frflWvQ=",
+ "custody": "interim: generated 13 Oct 2026 on the operator's machine, not yet under the Foundation's root key ceremony"
+}

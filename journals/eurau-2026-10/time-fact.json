@@ -1,0 +1,12 @@
+{
+ "existed_no_later_than": "2026-10-13T20:15:05Z",
+ "independent_operators": 3,
+ "operators": [
+  "DigiCert",
+  "GlobalSign",
+  "Sectigo"
+ ],
+ "required": 2,
+ "spread_seconds": 1,
+ "state": "Verified Fact"
+}
