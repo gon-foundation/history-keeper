@@ -32,7 +32,7 @@ def main(d: Path) -> int:
         print(f"anchor {a.operator:10} {a.status:9} {a.time}")
     print(f"time of the tree head: {fact['state']}, existed no later than {fact['existed_no_later_than']} "
           f"({fact['independent_operators']} independent authorities)")
-    if fact["state"] != "Verified Fact":
+    if fact["state"] != "Confirmed":
         problems.append("time is not established by two independent authorities")
     print(f"journal {head['journal_id']}: {len(j.entries)} entries, root {head['root']}")
     for claim in sorted({e.claim_id for e in j.entries}):
