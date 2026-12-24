@@ -12,11 +12,13 @@ new entry that names the one it corrects, and both stay readable. Time confirms 
 * **Journal.** Entries are chained and form a Merkle tree hashed as in RFC 9162 (Certificate
   Transparency), with inclusion proofs. A signed tree head commits to the whole journal; changing any
   past entry is detected.
-* **Time is a fact only with independent confirmation.** The tree head is time stamped by RFC 3161
-  authorities of different companies (DigiCert, Sectigo, GlobalSign). The time counts as a *Verified
-  Fact* only if at least two independent authorities confirm it, and the established time is the
-  second earliest, so one authority that backdates cannot make the journal look older. Tokens are
-  verified at their own time, so they stay checkable after certificates expire.
+* **Time is confirmed only by independent authorities.** The tree head is time stamped by RFC 3161
+  authorities of different companies (DigiCert, Sectigo, GlobalSign). The time is *confirmed* only if
+  at least two independent authorities confirm it, and the established time is the second earliest,
+  so one authority that backdates cannot make the journal look older. The authority of a token is the
+  organisation in its signing certificate, which must match the name the anchor is recorded under;
+  one token never counts twice. Tokens are verified at their own time, so they stay checkable after
+  certificates expire.
 * **Durability and decay.** For each claim: checks passed, contradictions not later corrected, how
   long it has stood since; evidence that is not renewed loses weight over time (half-life), as in
   CANON-NSD-007.

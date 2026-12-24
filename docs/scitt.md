@@ -11,7 +11,7 @@ any Relying Party can verify that a statement was registered and has not been ch
 | Signed state of the log | signed tree head (Ed25519, canonical JSON) | implemented; SCITT uses COSE, not JSON |
 | Receipt | inclusion proof plus signed tree head | implemented as JSON; COSE Receipt encoding not yet |
 | Signed Statement | an entry about a claim | entries are not yet COSE_Sign1 statements of their Issuers |
-| Time | not specified by SCITT | **added:** time is a Verified Fact only with at least two independent RFC 3161 authorities |
+| Time | not specified by SCITT | **added:** time is confirmed only by at least two independent RFC 3161 authorities, named by their signing certificates |
 | Epistemic state of a claim | not in scope of SCITT | **added:** verified, degraded, contradicted, re-verified, corrected; durability and decay |
 
 Next steps toward a SCITT profile: COSE encoding of tree heads and receipts

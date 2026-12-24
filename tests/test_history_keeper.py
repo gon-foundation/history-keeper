@@ -1,10 +1,14 @@
+import json
 import os
+import shutil
+from pathlib import Path
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from history_keeper import Anchor, Journal, decayed, durability, sign_tree_head, time_fact, verify_tree_head
+from history_keeper import (Anchor, Journal, decayed, durability, sign_tree_head, time_fact, tree_head_digest,
+                            verify_rfc3161, verify_tree_head)
 from history_keeper import merkle
 
 
@@ -64,22 +68,75 @@ def test_corrected_contradiction_no_longer_counts_but_stays_visible():
     assert len(j.history("c")) == 4
 
 
+def _a(op, token, time, status="verified", org=None):
+    return Anchor(op, "rfc3161", token, time, status, signer_org=org or op)
+
+
 def test_time_needs_two_independent_operators():
-    a = [Anchor("A", "rfc3161", "x", "2026-10-13T10:00:00Z", "verified"),
-         Anchor("A", "rfc3161", "y", "2026-10-13T09:00:00Z", "verified")]
+    a = [_a("A", "x", "2026-10-13T10:00:00Z"), _a("A", "y", "2026-10-13T09:00:00Z")]
     assert time_fact(a)["state"] == "Probabilistic Assessment"  # one operator, however many tokens
-    a.append(Anchor("B", "rfc3161", "z", "2026-10-13T10:00:05Z", "verified"))
+    a.append(_a("B", "z", "2026-10-13T10:00:05Z"))
     f = time_fact(a)
-    assert f["state"] == "Verified Fact" and f["existed_no_later_than"] == "2026-10-13T10:00:05Z"
-    a.append(Anchor("C", "rfc3161", "w", "2026-10-13T10:00:01Z", "failed: token does not verify"))
+    assert f["state"] == "Confirmed" and f["existed_no_later_than"] == "2026-10-13T10:00:05Z"
+    a.append(_a("C", "w", "2026-10-13T10:00:01Z", "failed: token does not verify"))
     assert time_fact(a)["independent_operators"] == 2  # a failed token never counts
 
 
 def test_backdating_by_one_authority_does_not_move_the_time():
-    a = [Anchor("Honest1", "rfc3161", "x", "2026-10-13T10:00:00Z", "verified"),
-         Anchor("Honest2", "rfc3161", "y", "2026-10-13T10:00:02Z", "verified"),
-         Anchor("Backdater", "rfc3161", "z", "2020-01-01T00:00:00Z", "verified")]
+    a = [_a("Honest1", "x", "2026-10-13T10:00:00Z"), _a("Honest2", "y", "2026-10-13T10:00:02Z"),
+         _a("Backdater", "z", "2020-01-01T00:00:00Z")]
     assert time_fact(a)["existed_no_later_than"] == "2026-10-13T10:00:00Z"
+
+
+def test_state_is_not_called_verified_fact():
+    f = time_fact([_a("A", "x", "2026-10-13T10:00:00Z"), _a("B", "y", "2026-10-13T10:00:01Z")])
+    assert f["state"] == "Confirmed" and "Verified Fact" not in str(f)
+
+
+def test_one_token_under_two_names_counts_once():
+    a = [_a("DigiCert", "same", "2026-10-13T10:00:00Z", org="DigiCert, Inc."),
+         _a("Sectigo", "same", "2026-10-13T10:00:00Z", org="DigiCert, Inc.")]
+    assert time_fact(a)["independent_operators"] == 1
+
+
+def test_operators_are_counted_by_certificate_not_by_name():
+    a = [_a("A", "x", "2026-10-13T10:00:00Z", org="DigiCert, Inc."),
+         _a("B", "y", "2026-10-13T10:00:01Z", org="DigiCert, Inc.")]
+    assert time_fact(a)["independent_operators"] == 1
+
+
+def test_anchor_without_signer_from_certificate_never_counts():
+    a = [Anchor("A", "rfc3161", "x", "2026-10-13T10:00:00Z", "verified"),
+         Anchor("B", "rfc3161", "y", "2026-10-13T10:00:01Z", "verified")]
+    assert time_fact(a)["independent_operators"] == 0
+
+
+EURAU = Path(__file__).resolve().parent.parent / "journals" / "eurau-2026-10"
+needs_openssl = pytest.mark.skipif(shutil.which("openssl") is None, reason="openssl not installed")
+
+
+def _eurau():
+    head = json.loads((EURAU / "tree-head.json").read_text())
+    return tree_head_digest(head), json.loads((EURAU / "anchors.json").read_text())
+
+
+@needs_openssl
+def test_real_token_under_another_name_is_refused():
+    digest, anchors = _eurau()
+    digi = next(a for a in anchors if a["operator"] == "DigiCert")
+    ok = verify_rfc3161(Anchor("DigiCert", "rfc3161", digi["token_b64"]), digest)
+    assert ok.status == "verified" and ok.signer_org.startswith("DigiCert")
+    bad = verify_rfc3161(Anchor("Sectigo", "rfc3161", digi["token_b64"]), digest)
+    assert bad.status.startswith("failed: operator") and bad.time is None
+    assert time_fact([ok, bad])["independent_operators"] == 1
+
+
+@needs_openssl
+def test_eurau_journal_time_is_still_confirmed_by_three():
+    digest, anchors = _eurau()
+    v = [verify_rfc3161(Anchor(a["operator"], a["kind"], a["token_b64"]), digest) for a in anchors]
+    f = time_fact(v)
+    assert f["state"] == "Confirmed" and f["independent_operators"] == 3
 
 
 def test_decay_halves_evidence():
